@@ -11,11 +11,11 @@ const PIECE = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟︎' };
 const NAME = { p:'pawn', n:'knight', b:'bishop', r:'rook', q:'queen', k:'king' };
 const VAL = { p:1, n:3, b:3, r:5, q:9, k:0 };
 const CLS = {
-  book:{label:'Book', sym:'B'}, best:{label:'Best move', sym:'✓'}, excellent:{label:'Strong', sym:'+'},
+  book:{label:'Book', sym:'B'}, brilliant:{label:'Brilliant', sym:'!!'}, best:{label:'Best move', sym:'✓'}, excellent:{label:'Strong', sym:'+'},
   good:{label:'Good', sym:'='}, inaccuracy:{label:'Inaccuracy', sym:'?!'}, mistake:{label:'Mistake', sym:'?'},
   blunder:{label:'Blunder', sym:'??'}, miss:{label:'Missed win', sym:'×'}
 };
-const ORDER = ['book','best','excellent','good','inaccuracy','mistake','miss','blunder'];
+const ORDER = ['book','brilliant','best','excellent','good','inaccuracy','mistake','miss','blunder'];
 const BAD = new Set(['inaccuracy','mistake','blunder','miss']);
 const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } },
                 set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
@@ -134,7 +134,7 @@ function lichessAccuracy(G) {
   for (let i = 1; i < n; i++) {
     const col = G.moves[i].color;
     let before = col === 'w' ? wp[i - 1] : 100 - wp[i - 1], after = col === 'w' ? wp[i] : 100 - wp[i];
-    if (G.cls[i] === 'best' || G.cls[i] === 'book') after = Math.max(after, before); // engine's own move: no loss from eval noise
+    if (G.cls[i] === 'best' || G.cls[i] === 'book' || (G.cls[i] === 'brilliant' && G.loss[i] === 0)) after = Math.max(after, before); // engine's own move: no loss from eval noise
     const acc = after >= before ? 100 : Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1));
     per[col].push([acc, weights[i - 1] ?? 1]);
   }
@@ -236,9 +236,31 @@ function phaseOf(fen, ply) {
   return mat <= 20 ? 'endgame' : 'middlegame';
 }
 
+// After the move, can the opponent take one of the mover's pieces (knight or bigger)
+// and come out ahead in material? If so, the move gives up material: a sacrifice.
+function findSacrifice(fenAfter, m) {
+  const c = new Chess(fenAfter);
+  const gotBack = m.captured ? VAL[m.captured] : 0;
+  let best = null;
+  for (const r of c.moves({ verbose: true })) {
+    if (!r.captured || VAL[r.captured] < 3) continue;
+    const val = VAL[r.captured];
+    let lost = val;
+    if (VAL[r.piece] < val) lost = val - VAL[r.piece];          // taken by a cheaper piece: loses material even if defended
+    else {                                                      // otherwise only a loss if we can't take back
+      c.move(r);
+      const canRecapture = c.moves({ verbose: true }).some(x => x.to === r.to);
+      c.undo();
+      if (canRecapture) continue;
+    }
+    if (lost - gotBack >= 2 && (!best || lost > best.lost)) best = { lost, piece: r.captured, sq: r.to };
+  }
+  return best;
+}
+
 function classifyAll(G) {
   const { fens, moves, ev } = G;
-  G.cls = [null]; G.loss = [null]; G.acc = [null]; G.info = [null];
+  G.cls = [null]; G.loss = [null]; G.acc = [null]; G.info = [null]; G.sac = [null];
   for (let i = 1; i < fens.length; i++) {
     const m = moves[i], b = ev[i - 1], a = ev[i];
     const sgn = m.color === 'w' ? 1 : -1;
@@ -256,7 +278,14 @@ function classifyAll(G) {
     // A clearly winning position thrown away counts as a missed win.
     if ((c === 'mistake' || c === 'blunder') && winPct(sgn * b.cp) >= 85 && winPct(sgn * a.cp) <= 60) c = 'miss';
     if (c !== 'best' && b.mateFor === m.color && a.mateFor !== m.color && winPct(sgn * a.cp) < 90 && !BAD.has(c)) c = 'mistake';
-    G.cls.push(c); G.loss.push(c === 'best' ? 0 : loss); G.acc.push(c === 'book' || c === 'best' ? 100 : moveAcc(loss));
+    // Brilliant: a strong move (best or nearly) that sacrifices material, played when
+    // the game wasn't already won, and which still leaves the mover at least equal.
+    let sac = null;
+    if ((c === 'best' || c === 'excellent') && i > G.bookPlies && !m.san.includes('#') &&
+        winPct(sgn * b.cp) < 90 && winPct(sgn * a.cp) >= 45 && (sac = findSacrifice(fens[i], m))) c = 'brilliant';
+    const top = c === 'best' || (c === 'brilliant' && isBest);
+    G.sac.push(c === 'brilliant' ? sac : null);
+    G.cls.push(c); G.loss.push(top ? 0 : loss); G.acc.push(c === 'book' || top ? 100 : moveAcc(loss));
   }
   for (let i = 1; i < fens.length; i++) G.info.push(explain(G, i));
   G.accuracy = lichessAccuracy(G);
@@ -275,6 +304,11 @@ function explain(G, i) {
     const note = G.lib && i <= G.lib.len ? G.lib.op.notes[i - 1] : null;
     out.push(`A book move from the ${esc(G.openingName || 'opening')}.`);
     if (note) out.push(esc(note));
+  } else if (cls === 'brilliant') {
+    const sc = G.sac[i];
+    out.push(`Brilliant! You give up your ${NAME[sc.piece]} on ${sc.sq}, and the engine says it works.`);
+    out.push(loss === 0 ? 'It is also the engine’s top choice.' : `The engine slightly preferred <b>${esc(bestSan)}</b>, but this sacrifice is just as strong.`);
+    if (a.pv.length) out.push(`Main line: <span class="line">${esc(pvSan(fa, a.pv, 8))}</span>`);
   } else if (cls === 'best') {
     out.push(m.san.includes('#') ? 'Checkmate!' : 'This is the engine’s top choice.');
     if (m.san.includes('+') && !m.san.includes('#')) out.push('It also gives check, so your opponent has fewer options.');
@@ -307,7 +341,7 @@ function explain(G, i) {
     out.push(reason);
     if (bestSan && loss >= 2) out.push(`Best line: <span class="line">${esc(pvSan(fb, b.pv, 8))}</span>`);
   }
-  if (bm && bm.san.includes('+') && cls !== 'best' && cls !== 'book' && loss >= 5 && !tags.includes('missedCheck')) tags.push('missedCheck');
+  if (bm && bm.san.includes('+') && cls !== 'best' && cls !== 'brilliant' && cls !== 'book' && loss >= 5 && !tags.includes('missedCheck')) tags.push('missedCheck');
   return { html: out.join(' '), tags, bestSan, phase: phaseOf(fb, i) };
 }
 
@@ -470,9 +504,9 @@ function renderBoard() {
   const showBest = $('showBest').checked;
   if (ply > 0) {
     const b = G.ev[ply - 1], c = G.cls[ply];
-    if (showBest && b.best && c !== 'best' && c !== 'book') arrows.push({ ...uciObj(b.best), color: '#3fae5a' });
+    if (showBest && b.best && c !== 'best' && c !== 'book' && G.loss[ply] > 0) arrows.push({ ...uciObj(b.best), color: '#3fae5a' });
   }
-  if (showBest && e.best && (ply === 0 || G.cls[ply] === 'best' || G.cls[ply] === 'book')) arrows.push({ ...uciObj(e.best), color: '#4a90d9', op: .55 });
+  if (showBest && e.best && (ply === 0 || G.cls[ply] === 'best' || G.cls[ply] === 'book' || G.loss[ply] === 0)) arrows.push({ ...uciObj(e.best), color: '#4a90d9', op: .55 });
   const m = G.moves[ply];
   drawBoard($('reviewBoard'), G.fens[ply], { flip, last: m, arrows, badge: m ? { sq: m.to, cls: G.cls[ply] } : null });
   // eval bar
@@ -652,10 +686,22 @@ function renderReport() {
   $('summary').innerHTML = `<h3>Game summary</h3>
     <h3 class="rhead">Player ratings</h3>
     <div class="ratings" id="ratingsBox"></div>
-    <p class="small muted" id="ratingsNote"></p>
-    <table class="stats"><thead><tr><th></th><th class="me">You</th><th>Opp.</th></tr></thead><tbody>
-    ${ORDER.map(k => `<tr><td><span class="bdg b-${k}">${CLS[k].sym}</span> ${CLS[k].label}</td><td class="me">${cm[k]}</td><td>${co[k]}</td></tr>`).join('')}
+    <p class="small muted" id="ratingsNote"></p>`;
+
+  // ---- move breakdown: how many moves of each type each player made
+  const total = col => G.cls.filter((c, i) => i && G.moves[i].color === col).length;
+  const maxN = Math.max(1, ...ORDER.map(k => Math.max(cm[k], co[k])));
+  const cell = (k, col, n, cls) => n
+    ? `<td class="${cls}"><button class="cnt" data-cls="${k}" data-col="${col}" title="Show ${col === me ? 'your' : 'their'} ${CLS[k].label.toLowerCase()} moves">${n}</button></td>`
+    : `<td class="${cls} zero">0</td>`;
+  $('breakdown').innerHTML = `<h3>Move breakdown</h3>
+    <p class="small muted">${total(me)} moves by you, ${total(them)} by your opponent. Click a number to step through those moves.</p>
+    <table class="stats bd"><thead><tr><th></th><th class="me">You</th><th>Opp.</th><th class="barcol"></th></tr></thead><tbody>
+    ${ORDER.map(k => `<tr class="${cm[k] || co[k] ? '' : 'dim'}"><td><span class="bdg b-${k}">${CLS[k].sym}</span> ${CLS[k].label}</td>
+      ${cell(k, me, cm[k], 'me')}${cell(k, them, co[k], '')}
+      <td class="barcol"><i class="bar b-${k}" style="width:${Math.round(100 * cm[k] / maxN)}%"></i></td></tr>`).join('')}
     </tbody></table>`;
+  const cyc = {};
 
   renderRatings();
   fillMissingRatings();
@@ -713,6 +759,13 @@ function renderReport() {
     `<li data-go="${i}"><span class="bdg b-${G.cls[i]}">${CLS[G.cls[i]].sym}</span><span><span class="mv">${esc(moveLabel(i))}</span> <span class="t-${G.cls[i]}">${CLS[G.cls[i]].label}</span><br><span class="small muted">Best was ${esc(G.info[i].bestSan || '?')}</span></span></li>`).join('')}</ul>` : '<p class="muted">No inaccuracies, mistakes or blunders. Well played!</p>');
 
   document.querySelectorAll('.reportcol').forEach(rc => rc.onclick = e => {
+    const k = e.target.closest('[data-cls]');
+    if (k) {
+      const key = k.dataset.cls + k.dataset.col;
+      const list = G.cls.map((c, i) => i && c === k.dataset.cls && G.moves[i].color === k.dataset.col ? i : 0).filter(Boolean);
+      cyc[key] = ((cyc[key] ?? -1) + 1) % list.length;
+      go(list[cyc[key]]); $('reviewBoard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+    }
     const g = e.target.closest('[data-go]'); if (g) { go(+g.dataset.go); $('reviewBoard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const l = e.target.closest('[data-lesson]'); if (l) openLesson(l.dataset.lesson === '1' ? lesson.id : l.dataset.lesson);
   });

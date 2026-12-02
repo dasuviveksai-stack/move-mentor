@@ -16,7 +16,7 @@ LAYOUT  board left, the verdict and moves to its right, the report below
   --line:light-dark(#e0dbd0,#30343c);
   --light:#ecd9b8; --dark:#a5774f;
   --hl:rgba(255,214,90,.55);
-  --c-book:#b38b5d; --c-best:#3fae5a; --c-excellent:#6fbf4a; --c-good:#8aa79a;
+  --c-brilliant:#8b5cf6; --c-book:#b38b5d; --c-best:#3fae5a; --c-excellent:#6fbf4a; --c-good:#8aa79a;
   --c-inaccuracy:#e2b92c; --c-mistake:#ee8a2f; --c-blunder:#e0464b; --c-miss:#d0587a;
   --accent:#3fae5a;
 }
@@ -111,7 +111,7 @@ textarea{width:100%;resize:vertical;font-size:13px;font-family:ui-monospace,Menl
 
 /* badges */
 .bdg{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:10px;font:800 11px Inter,sans-serif;color:#fff;vertical-align:middle}
-.b-book{background:var(--c-book)}.b-best{background:var(--c-best)}.b-excellent{background:var(--c-excellent)}
+.b-brilliant{background:var(--c-brilliant)}.t-brilliant{color:var(--c-brilliant)}.b-book{background:var(--c-book)}.b-best{background:var(--c-best)}.b-excellent{background:var(--c-excellent)}
 .b-good{background:var(--c-good)}.b-inaccuracy{background:var(--c-inaccuracy)}.b-mistake{background:var(--c-mistake)}
 .b-blunder{background:var(--c-blunder)}.b-miss{background:var(--c-miss)}
 .t-inaccuracy{color:var(--c-inaccuracy)}.t-mistake{color:var(--c-mistake)}.t-blunder{color:var(--c-blunder)}
@@ -138,6 +138,12 @@ textarea{width:100%;resize:vertical;font-size:13px;font-family:ui-monospace,Menl
 .stats th,.stats td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
 .stats th:first-child,.stats td:first-child{text-align:left}
 .stats .me{font-weight:700}
+.bd tr.dim td:first-child{opacity:.45}
+.bd .zero{color:var(--muted);opacity:.5}
+.bd .cnt{all:unset;cursor:pointer;min-width:22px;text-align:right;padding:1px 6px;border-radius:6px;font-weight:inherit}
+.bd .cnt:hover{background:var(--panel2);text-decoration:underline}
+.bd .barcol{width:30%;padding-left:10px}
+.bd .bar{display:block;height:8px;border-radius:4px;min-width:0}
 .bigacc{display:flex;gap:16px;margin-bottom:12px}
 .bigacc div{flex:1;background:var(--panel2);border-radius:10px;padding:10px 12px}
 .bigacc .grate{display:flex;align-items:baseline;gap:6px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
