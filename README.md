@@ -35,6 +35,7 @@ You need to open it through a local server, because the engine can't start from 
 ## Credits and licence
 - [Stockfish](https://github.com/official-stockfish/Stockfish) via [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0)
 - [chess.js](https://github.com/jhlywa/chess.js) 0.10.3 (BSD-2-Clause)
+- Chess pieces: "cburnett" set by Colin M.L. Burnett, via [Lichess](https://github.com/lichess-org/lila) (GPLv2+)
 - Rating calibration: Lichess open database (CC0) and the ChessGoals rating comparison
 - Built with help from Claude (Anthropic).
 

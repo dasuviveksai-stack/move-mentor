@@ -6,7 +6,7 @@
 <title>Move Mentor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="top">
@@ -23,9 +23,22 @@
 <main>
   <!-- ================= REVIEW ================= -->
   <section id="view-review" class="view on">
+    <div class="hero" id="hero">
+      <div class="herotext">
+        <h1>See where your game was <span>won and lost</span>.</h1>
+        <p class="lede">Load a finished game from chess.com, or paste any PGN. Stockfish 18 checks every move right in your browser, explains your mistakes in plain English and estimates the level you played at.</p>
+        <ul class="perks">
+          <li><b>Every move graded</b><span>Brilliant, Best, Mistake, Blunder and more</span></li>
+          <li><b>Coaching, not just numbers</b><span>Why a move failed and what to play instead</span></li>
+          <li><b>Opening trainer</b><span>20 main lines with ideas and practice</span></li>
+        </ul>
+      </div>
+      <div class="board heroboard" id="heroBoard" aria-hidden="true"></div>
+    </div>
+
     <div class="loader card" id="loader">
       <div class="loadcol">
-        <h2>Load from chess.com</h2>
+        <h2><span class="step">1</span>Load from chess.com</h2>
         <form id="userForm" class="row">
           <input id="username" placeholder="chess.com username" autocomplete="off" spellcheck="false" required>
           <button class="btn primary" type="submit">Get my games</button>
@@ -34,7 +47,7 @@
         <ul id="gamesList" class="games"></ul>
       </div>
       <div class="loadcol">
-        <h2>…or paste a PGN</h2>
+        <h2><span class="step">2</span>…or paste a PGN</h2>
         <textarea id="pgnInput" rows="6" placeholder="On chess.com: open the game → Share → PGN → Copy, then paste here"></textarea>
         <div class="row">
           <label class="small">I played
@@ -52,6 +65,11 @@
     <div id="progress" class="progress" hidden>
       <div class="bar"><i id="progBar"></i></div>
       <span id="progText">Starting engine…</span>
+    </div>
+
+    <div class="reviewbar" id="reviewBar" hidden>
+      <button class="btn" id="newGame">← Load another game</button>
+      <span class="gametitle" id="gameTitle"></span>
     </div>
 
     <div id="reviewArea" class="review" hidden>
@@ -73,22 +91,27 @@
         <div class="graph" id="graph" title="Click to jump to a move"></div>
       </div>
 
-      <div class="sidecol">
+      <aside class="panel">
         <div class="card moveinfo" id="moveInfo"></div>
-        <div class="card">
-          <div class="cardhead"><h3>Moves</h3><span class="muted small" id="openingName"></span></div>
-          <div class="moves" id="moveList"></div>
+        <div class="ptabs" role="tablist">
+          <button class="ptab on" data-pt="report" role="tab">Report</button>
+          <button class="ptab" data-pt="moves" role="tab">Moves</button>
         </div>
-      </div>
-
-      <div class="reportcol">
-        <div class="card" id="summary"></div>
-        <div class="card" id="breakdown"></div>
-        <div class="card" id="coach"></div>
-        <div class="card" id="checksCard"></div>
-        <div class="card" id="openingCard"></div>
-        <div class="card" id="keyMoments"></div>
-      </div>
+        <div class="pbody reportcol" id="pt-report">
+          <div class="card" id="summary"></div>
+          <div class="card" id="breakdown"></div>
+          <div class="card" id="coach"></div>
+          <div class="card" id="checksCard"></div>
+          <div class="card" id="openingCard"></div>
+          <div class="card" id="keyMoments"></div>
+        </div>
+        <div class="pbody" id="pt-moves" hidden>
+          <div class="card">
+            <div class="cardhead"><h3>Moves</h3><span class="muted small" id="openingName"></span></div>
+            <div class="moves" id="moveList"></div>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
 
@@ -118,12 +141,12 @@
 <footer class="foot">
   Move Mentor is an independent, non-commercial project. It is <b>not affiliated with Chess.com</b> or Lichess.
   Game data comes from the public Chess.com Published-Data API. Only analyse finished games: using an engine during a live game breaks fair-play rules.
-  Engine: <a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">Stockfish</a> (GPL-3.0) via <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> · Rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a> (BSD-2).
+  Engine: <a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">Stockfish</a> (GPL-3.0) via <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> · Rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a> (BSD-2) · Pieces: cburnett by Colin M.L. Burnett (GPLv2+).
   Rating calibration: <a href="https://database.lichess.org/" target="_blank" rel="noopener">Lichess open database</a> (CC0) and the <a href="https://chessgoals.com/rating-comparison/" target="_blank" rel="noopener">ChessGoals rating comparison</a>.
 </footer>
 
 <script src="vendor/chess.min.js"></script>
-<script src="openings.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="openings.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -7,7 +7,6 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s).replace(/[+#?!]/g, '');
-const PIECE = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟︎' };
 const NAME = { p:'pawn', n:'knight', b:'bishop', r:'rook', q:'queen', k:'king' };
 const VAL = { p:1, n:3, b:3, r:5, q:9, k:0 };
 const CLS = {
@@ -364,7 +363,7 @@ function drawBoard(el, fen, o = {}) {
     h += `<div class="${cl.join(' ')}" data-sq="${sq}">`;
     if (f === 0) h += `<span class="coord rk">${rank}</span>`;
     if (r === 7) h += `<span class="coord fl">${'abcdefgh'[file]}</span>`;
-    if (p) h += `<span class="pc ${p.color}">${PIECE[p.type]}</span>`;
+    if (p) h += `<i class="pc ${p.color}${p.type.toUpperCase()}"></i>`;
     if (o.badge && o.badge.sq === sq) h += `<span class="bdg b-${o.badge.cls} badge-on-board">${CLS[o.badge.cls].sym}</span>`;
     h += '</div>';
   }
@@ -486,8 +485,12 @@ async function startReview(pgn, color, official = null) {
   }
   classifyAll(G);
   $('progress').hidden = true; $('reviewArea').hidden = false;
+  $('hero').hidden = $('loader').hidden = true; $('reviewBar').hidden = false;
+  const hd = G.headers, nm = (n, e) => `${n || '?'}${e ? ` (${e})` : ''}`;
+  $('gameTitle').textContent = `${nm(hd.White, hd.WhiteElo)} vs ${nm(hd.Black, hd.BlackElo)} · ${hd.Result || ''}`;
+  showPanel('report'); $('pt-report').scrollTop = 0;
   renderReport(); go(0);
-  $('reviewArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function moveLabel(i) { const m = G.moves[i]; const n = Math.ceil(i / 2); return m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`; }
@@ -599,6 +602,19 @@ function renderMoveList() {
   $('moveList').onclick = e => { const m = e.target.closest('.m'); if (m) go(+m.dataset.p); };
   $('openingName').textContent = G.openingName || '';
 }
+// On a wide screen the board stays in view (sticky); on a phone, scroll back up to it.
+function showBoard() { if (matchMedia('(max-width: 900px)').matches) $('reviewBoard').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function showPanel(name) {
+  document.querySelectorAll('.ptab').forEach(t => t.classList.toggle('on', t.dataset.pt === name));
+  $('pt-report').hidden = name !== 'report'; $('pt-moves').hidden = name !== 'moves';
+  if (name === 'moves' && G) renderMoveListCur();
+}
+document.querySelectorAll('.ptab').forEach(t => t.onclick = () => showPanel(t.dataset.pt));
+$('newGame').onclick = () => {
+  $('hero').hidden = $('loader').hidden = false; $('reviewBar').hidden = $('reviewArea').hidden = true;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
 function renderMoveListCur() {
   document.querySelectorAll('#moveList .m').forEach(x => x.classList.toggle('cur', +x.dataset.p === ply));
   const cur = document.querySelector('#moveList .m.cur');
@@ -764,9 +780,9 @@ function renderReport() {
       const key = k.dataset.cls + k.dataset.col;
       const list = G.cls.map((c, i) => i && c === k.dataset.cls && G.moves[i].color === k.dataset.col ? i : 0).filter(Boolean);
       cyc[key] = ((cyc[key] ?? -1) + 1) % list.length;
-      go(list[cyc[key]]); $('reviewBoard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+      go(list[cyc[key]]); showBoard(); return;
     }
-    const g = e.target.closest('[data-go]'); if (g) { go(+g.dataset.go); $('reviewBoard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const g = e.target.closest('[data-go]'); if (g) { go(+g.dataset.go); showBoard(); return; }
     const l = e.target.closest('[data-lesson]'); if (l) openLesson(l.dataset.lesson === '1' ? lesson.id : l.dataset.lesson);
   });
 }
@@ -883,4 +899,7 @@ document.addEventListener('keydown', e => {
 });
 
 selectOp('italian');
+// Decorative board on the start page: the Italian Game, with the engine's idea as an arrow.
+drawBoard($('heroBoard'), 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3',
+  { last: { from: 'f1', to: 'c4' }, badge: { sq: 'c4', cls: 'best' }, arrows: [{ from: 'f3', to: 'g5', color: '#3fae5a' }] });
 }
