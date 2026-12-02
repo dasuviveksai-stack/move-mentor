@@ -2,7 +2,7 @@
 
 **Analyse your chess games in the browser.** Move Mentor grades every move with Stockfish 18, explains your mistakes, estimates the level you played at, and teaches the openings you play.
 
-> Live demo: *add your GitHub Pages link here*
+> Live demo:  https://dasuviveksai-stack.github.io/move-mentor/
 
 > Move Mentor is an independent, non-commercial project. It is **not affiliated with Chess.com** or Lichess.
 > Only analyse finished games: using an engine during a live game breaks fair-play rules.
